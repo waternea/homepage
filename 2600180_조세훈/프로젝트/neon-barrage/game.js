@@ -15,11 +15,25 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const FONT = '"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 
+// 난이도는 속도 배율이 아니라 "패턴 구성"으로 나뉩니다. (patterns.js 의 tier / until / mod 참고)
+// speed 는 아주 작은 보정만 하고, dens / interval 은 쓰지 않습니다(1).
 const DIFFS = [
-  { name: 'EASY',   speed: 0.8,  dens: 0.6, interval: 1.25 },
-  { name: 'NORMAL', speed: 1.0,  dens: 1.0, interval: 1.0 },
-  { name: 'HARD',   speed: 1.12, dens: 1.4, interval: 0.85 },
+  { key: 'easy',   name: 'EASY',   speed: 0.92, dens: 1, interval: 1,
+    desc: '탄 수가 적고 빈틈이 넓어요 · 역회전 나선과 곡선탄 없음' },
+  { key: 'normal', name: 'NORMAL', speed: 1.0,  dens: 1, interval: 1,
+    desc: '기본 패턴' },
+  { key: 'hard',   name: 'HARD',   speed: 1.05, dens: 1, interval: 1,
+    desc: '탄 수 증가 · 멈췄다 조준해 돌진하는 탄 · 보스 추가 스펠카드 · 적 추가 배치' },
 ];
+const TIER = { easy: 0, normal: 1, hard: 2 };
+// tier(이 난이도 이상) / until(이 난이도 이하) 조건에 맞는지
+const tierOK = o => (!o.tier || TIER[diff.key] >= TIER[o.tier]) && (!o.until || TIER[diff.key] <= TIER[o.until]);
+// 이미터에 현재 난이도의 mod 를 덮어씌운 결과 (등장 조건이 안 맞으면 null)
+function resolveEmitter(d) {
+  if (!tierOK(d)) return null;
+  const m = d.mod && d.mod[diff.key];
+  return m ? Object.assign({}, d, m) : d;
+}
 let diffIdx = 1;
 let diff = DIFFS[diffIdx];
 
@@ -88,31 +102,38 @@ function buildStage() {
   const ev = [];
   const add = (t, e) => ev.push({ t, e });
   // 웨이브 A: 위에서 직진
-  for (let i = 0; i < 5; i++) add(120 + i * 40, { path: 'down', x: 80 + i * 80, hp: 3, pattern: 'aim1', color: '#4cc9f0' });
+  for (let i = 0; i < 5; i++) add(120 + i * 40, { path: 'down', x: 80 + i * 80, hp: 3, pattern: 'aim1', color: '#4cc9f0', tier: i >= 3 ? 'normal' : undefined });
+  for (let i = 0; i < 4; i++) add(140 + i * 40, { path: 'down', x: 120 + i * 80, hp: 3, pattern: 'aim1', color: '#4cc9f0', tier: 'hard' });
   // 웨이브 B: 사인파
-  for (let i = 0; i < 6; i++) add(480 + i * 35, { path: 'sine', x: i % 2 ? 340 : 140, hp: 4, pattern: 'ring8', color: '#ffb703' });
+  for (let i = 0; i < 6; i++) add(480 + i * 35, { path: 'sine', x: i % 2 ? 340 : 140, hp: 4, pattern: 'ring8', color: '#ffb703', tier: i >= 4 ? 'normal' : undefined });
+  for (let i = 0; i < 3; i++) add(500 + i * 70, { path: 'sine', x: 240, hp: 4, pattern: 'aim3', color: '#ffb703', tier: 'hard' });
   // 웨이브 C: 좌우 교차
   for (let i = 0; i < 5; i++) {
-    add(840 + i * 30, { path: 'fromLeft', y: 90 + i * 12, hp: 4, pattern: 'aim1', color: '#ff8fab' });
-    add(840 + i * 30, { path: 'fromRight', y: 130 + i * 12, hp: 4, pattern: 'aim1', color: '#ff8fab' });
+    add(840 + i * 30, { path: 'fromLeft', y: 90 + i * 12, hp: 4, pattern: 'aim1', color: '#ff8fab', tier: i >= 3 ? 'normal' : undefined });
+    add(840 + i * 30, { path: 'fromRight', y: 130 + i * 12, hp: 4, pattern: 'aim1', color: '#ff8fab', tier: i >= 3 ? 'normal' : undefined });
   }
+  add(1000, { path: 'fromLeft', y: 100, hp: 5, pattern: 'ring8', color: '#ff8fab', tier: 'hard' });
+  add(1000, { path: 'fromRight', y: 140, hp: 5, pattern: 'ring8', color: '#ff8fab', tier: 'hard' });
   // 웨이브 D: 정지형 중형
   add(1200, { path: 'stop', x: 140, y: 130, stay: 360, hp: 14, size: 17, pattern: 'fan5', color: '#c77dff' });
   add(1200, { path: 'stop', x: 340, y: 130, stay: 360, hp: 14, size: 17, pattern: 'twin', color: '#c77dff' });
+  add(1200, { path: 'stop', x: 240, y: 90, stay: 360, hp: 14, size: 17, pattern: 'spray', color: '#80ffdb', tier: 'hard' });
   // 중간보스
   add(1750, { boss: 'mid' });
   // 후반 웨이브
   add(1900, { path: 'stop', x: 240, y: 100, stay: 420, hp: 24, size: 18, pattern: 'spray', color: '#80ffdb' });
-  for (let i = 0; i < 6; i++) add(2100 + i * 40, { path: 'sine', x: i % 2 ? 380 : 100, hp: 5, pattern: 'aim3', color: '#ffb703' });
+  for (let i = 0; i < 6; i++) add(2100 + i * 40, { path: 'sine', x: i % 2 ? 380 : 100, hp: 5, pattern: 'aim3', color: '#ffb703', tier: i >= 4 ? 'normal' : undefined });
   for (let i = 0; i < 4; i++) {
-    add(2500 + i * 50, { path: 'fromLeft', y: 80 + i * 20, hp: 6, pattern: 'ring8', color: '#4cc9f0' });
-    add(2500 + i * 50, { path: 'fromRight', y: 100 + i * 20, hp: 6, pattern: 'ring8', color: '#4cc9f0' });
+    add(2500 + i * 50, { path: 'fromLeft', y: 80 + i * 20, hp: 6, pattern: 'ring8', color: '#4cc9f0', tier: i >= 2 ? 'normal' : undefined });
+    add(2500 + i * 50, { path: 'fromRight', y: 100 + i * 20, hp: 6, pattern: 'ring8', color: '#4cc9f0', tier: i >= 2 ? 'normal' : undefined });
   }
   add(2900, { path: 'stop', x: 120, y: 120, stay: 300, hp: 16, size: 17, pattern: 'twin', color: '#ff8fab' });
   add(2900, { path: 'stop', x: 360, y: 120, stay: 300, hp: 16, size: 17, pattern: 'fan5', color: '#ff8fab' });
+  add(2300, { path: 'stop', x: 120, y: 110, stay: 300, hp: 14, size: 17, pattern: 'fan5', color: '#c77dff', tier: 'hard' });
+  add(2300, { path: 'stop', x: 360, y: 110, stay: 300, hp: 14, size: 17, pattern: 'twin', color: '#c77dff', tier: 'hard' });
   add(3300, { boss: 'boss' });
   ev.sort((a, b) => a.t - b.t);
-  return ev;
+  return ev.filter(x => tierOK(x.e));
 }
 
 // ------------------------------------------------------------
@@ -148,6 +169,8 @@ function spawnBullet(x, y, ang, speed, d) {
   b.r = d.r || 4;
   b.color = d.color || '#ffffff';
   b.grazed = false;
+  b.age = 0;
+  b.rush = d.rush || null;
   bullets.push(b);
 }
 
@@ -168,7 +191,7 @@ function clearBullets(toItems) {
 
 function makeEmitters(name) {
   const list = typeof name === 'string' ? PATTERNS[name] : name;
-  return list.map(d => ({ d, timer: 0, shots: 0 }));
+  return list.map(resolveEmitter).filter(Boolean).map(d => ({ d, timer: 0, shots: 0 }));
 }
 
 function runEmitters(ems, ox, oy) {
@@ -274,13 +297,13 @@ function killEnemy(e) {
 function spawnBoss(key) {
   const def = BOSSES[key];
   boss = {
-    def, key, x: W / 2, y: -60, tx: W / 2, ty: 120, phase: -1, hp: 1, maxHp: 1, t: 0, inv: 999,
+    def, key, phases: def.phases.filter(tierOK), x: W / 2, y: -60, tx: W / 2, ty: 120, phase: -1, hp: 1, maxHp: 1, t: 0, inv: 999,
     emit: [], timeLeft: 0, r: def.size, flash: 0, noMiss: true, mi: 0, entering: true, rot: 0,
   };
 }
 
 function startPhase(i) {
-  const b = boss, ph = b.def.phases[i];
+  const b = boss, ph = b.phases[i];
   b.phase = i;
   b.hp = b.maxHp = ph.hp;
   b.t = 0; b.mi = 0;
@@ -293,11 +316,11 @@ function startPhase(i) {
 }
 
 function endPhase() {
-  const b = boss, ph = b.def.phases[b.phase];
+  const b = boss, ph = b.phases[b.phase];
   if (ph.spell && b.hp <= 0 && b.noMiss) { player.score += 5000; popup('SPELL BONUS  +5000', 90); }
   player.score += 2000;
   burst(b.x, b.y, 30, b.def.color, 4, 40);
-  if (b.phase + 1 < b.def.phases.length) startPhase(b.phase + 1);
+  if (b.phase + 1 < b.phases.length) startPhase(b.phase + 1);
   else bossDefeated();
 }
 
@@ -470,7 +493,7 @@ function updateBoss() {
     if (Math.abs(b.ty - b.y) < 3) { b.entering = false; startPhase(0); }
     return;
   }
-  const ph = b.def.phases[b.phase];
+  const ph = b.phases[b.phase];
   if (b.t % ph.moveEvery === 0) {
     const p = ph.pos[b.mi % ph.pos.length];
     b.tx = p[0]; b.ty = p[1]; b.mi++;
@@ -492,6 +515,13 @@ function updateBullets() {
   let canHit = p.dead === 0 && p.invuln <= 0 && p.bombT <= 0;
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
+    if (b.rush && ++b.age >= b.rush.at) {
+      // 지금 이 순간의 플레이어 위치로 방향을 다시 잡고 돌진
+      b.ang = Math.atan2(p.y - b.y, p.x - b.x);
+      b.speed = b.rush.speed * diff.speed;
+      b.accel = 0; b.curve = 0; b.rush = null;
+      b.vx = Math.cos(b.ang) * b.speed; b.vy = Math.sin(b.ang) * b.speed;
+    }
     if (b.accel) b.speed = clamp(b.speed + b.accel, b.min, b.max);
     if (b.curve) b.ang += b.curve;
     if (b.accel || b.curve) { b.vx = Math.cos(b.ang) * b.speed; b.vy = Math.sin(b.ang) * b.speed; }
@@ -731,14 +761,14 @@ function drawField() {
 
   // 보스 UI
   if (boss && !boss.entering) {
-    const b = boss, ph = b.def.phases[b.phase];
+    const b = boss, ph = b.phases[b.phase];
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(40, 14, 400, 6);
     ctx.fillStyle = b.def.color;
     ctx.fillRect(40, 14, 400 * clamp(b.hp / b.maxHp, 0, 1), 6);
     txt(b.def.name, 40, 38, 14, '#ffffff', 'left');
     txt(String(Math.max(0, Math.ceil(b.timeLeft / 60))), 440, 38, 18, b.timeLeft < 600 ? '#ff4d6d' : '#ffffff', 'right');
-    for (let i = b.phase + 1; i < b.def.phases.length; i++) {
+    for (let i = b.phase + 1; i < b.phases.length; i++) {
       ctx.fillStyle = b.def.color;
       ctx.fillRect(40 + (i - b.phase - 1) * 14, 44, 10, 4);
     }
@@ -810,7 +840,8 @@ function drawTitle() {
     const sel = i === diffIdx;
     txt((sel ? '▶ ' : '   ') + d.name, PW / 2, 345 + i * 40, sel ? 30 : 24, sel ? '#ffe66d' : '#667799', 'center', sel);
   });
-  txt('HI-SCORE  ' + String(hiscore).padStart(9, '0'), PW / 2, 495, 16, '#ffffff', 'center');
+  txt(diff.desc, PW / 2, 462, 14, '#c9d6ff', 'center');
+  txt('HI-SCORE  ' + String(hiscore).padStart(9, '0'), PW / 2, 505, 16, '#ffffff', 'center');
   if (Math.floor(bgT / 30) % 2 === 0) txt('Z / Enter 로 시작', PW / 2, 545, 22, '#80ffdb', 'center', true);
   txt('방향키/WASD 이동  ·  Z 샷  ·  X 폭탄  ·  Shift 저속', PW / 2, 595, 13, '#8899bb', 'center');
 }
