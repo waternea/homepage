@@ -1,5 +1,8 @@
+// NEON BARRAGE v0.2.1  (변경 이력은 CHANGELOG.md)
 (() => {
 'use strict';
+
+const VERSION = '0.2.1';
 
 // ============================================================
 //  NEON BARRAGE - 세로 스크롤 탄막 슈팅
@@ -824,6 +827,7 @@ function drawHud() {
   txt('저속(판정점 표시)  Shift', cx, 540, 12, '#8899bb');
   txt('일시정지  Esc / P', cx, 560, 12, '#8899bb');
   txt('음소거  M ' + (Sound.isMuted() ? '(OFF)' : '(ON)'), cx, 580, 12, '#8899bb');
+  txt('v' + VERSION, cx, 615, 12, '#667799');
 }
 
 function overlay(alpha) {
@@ -844,6 +848,7 @@ function drawTitle() {
   txt('HI-SCORE  ' + String(hiscore).padStart(9, '0'), PW / 2, 505, 16, '#ffffff', 'center');
   if (Math.floor(bgT / 30) % 2 === 0) txt('Z / Enter 로 시작', PW / 2, 545, 22, '#80ffdb', 'center', true);
   txt('방향키/WASD 이동  ·  Z 샷  ·  X 폭탄  ·  Shift 저속', PW / 2, 595, 13, '#8899bb', 'center');
+  txt('v' + VERSION, PW - 14, H - 14, 12, '#667799', 'right');
 }
 
 function render() {
