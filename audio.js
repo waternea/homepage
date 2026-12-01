@@ -1,4 +1,4 @@
-// NEON BARRAGE v0.3.0 - audio.js
+// NEON BARRAGE v0.3.1 - audio.js
 // Web Audio API로 효과음을 합성합니다. (음원 파일 불필요)
 const Sound = (() => {
   let ac = null, master = null, muted = false, lastGraze = 0;

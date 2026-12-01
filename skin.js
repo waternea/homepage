@@ -1,4 +1,4 @@
-// NEON BARRAGE v0.3.0 - skin.js
+// NEON BARRAGE v0.3.1 - skin.js
 // 스킨(캐릭터 이미지, 탄/샷 모양, 마법진, 컷인, 배경, UI 색)을 담당합니다.
 // assets/*.png 가 없거나 아직 불러오는 중이면 Skin.active() 가 false 라서 게임이 기존 네온 도형 화면으로 동작합니다.
 // 게임 중 K 키로 스킨 <-> 네온 화면을 전환할 수 있습니다.

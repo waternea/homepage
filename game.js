@@ -1,8 +1,8 @@
-// NEON BARRAGE v0.3.0  (변경 이력은 CHANGELOG.md)
+// NEON BARRAGE v0.3.1  (변경 이력은 CHANGELOG.md)
 (() => {
 'use strict';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 // ============================================================
 //  NEON BARRAGE - 세로 스크롤 탄막 슈팅
@@ -54,15 +54,27 @@ addEventListener('keydown', e => {
   Sound.init();
   if (e.code === 'KeyM') Sound.toggleMute();
   if (e.code === 'KeyK') Skin.toggle();
+  if (e.code === 'F1') { e.preventDefault(); god = !god; }
+  if (e.code === 'F2') { e.preventDefault(); skipTo('mid'); }
+  if (e.code === 'F3') { e.preventDefault(); skipTo('boss'); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (scene === 'play') scene = 'pause'; });
 const held = (...c) => c.some(k => keys[k]);
 const hit = (...c) => c.some(k => pressed[k]);
 
 // ------------------------------------------------------------
 //  게임 상태
 // ------------------------------------------------------------
+let god = false;   // 시연용: F1 무적 / F2 중간보스로 / F3 보스로
+function skipTo(key) {
+  if (scene !== 'play' || boss) return;
+  const i = stage.events.findIndex(x => x.e && x.e.boss === key);
+  if (i < stage.idx) return;
+  enemies = []; clearBullets(false);
+  stage.idx = i + 1; stage.t = stage.events[i].t;
+  spawnBoss(key); stage.wait = true;
+}
 let scene = 'title';            // title | play | pause | over | clear
 let player, stage, boss = null;
 let bullets = [], bpool = [], shots = [], enemies = [], items = [], parts = [];
@@ -518,7 +530,7 @@ function updateBoss() {
 // ------------------------------------------------------------
 function updateBullets() {
   const p = player;
-  let canHit = p.dead === 0 && p.invuln <= 0 && p.bombT <= 0;
+  let canHit = !god && p.dead === 0 && p.invuln <= 0 && p.bombT <= 0;
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
     if (b.rush && ++b.age >= b.rush.at) {
@@ -886,10 +898,13 @@ function render() {
   if (scene === 'title') { drawTitle(); return; }
   drawField();
   drawHud();
+  if (god) txt('GOD (F1)', 8, 18, 12, '#ff8fab');
   if (scene === 'pause') {
     overlay(0.6);
     txt('PAUSE', W / 2, 300, 44, '#ffffff', 'center', true);
     txt('Esc / P 로 계속', W / 2, 340, 16, '#c9d6ff', 'center');
+    txt('이동 방향키/WASD · Z 샷 · X 폭탄 · Shift 저속', W / 2, 380, 14, '#c9d6ff', 'center');
+    txt('K 스킨 · M 음소거', W / 2, 402, 14, '#c9d6ff', 'center');
   } else if (scene === 'over') {
     overlay(0.65);
     txt('GAME OVER', W / 2, 270, 48, '#ff4d6d', 'center', true);

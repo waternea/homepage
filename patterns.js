@@ -1,4 +1,4 @@
-// NEON BARRAGE v0.3.0 - patterns.js
+// NEON BARRAGE v0.3.1 - patterns.js
 // 탄막 패턴 데이터. 코드를 건드리지 않고 이 파일만 고쳐서 패턴을 추가/조정할 수 있어요.
 //
 // 이미터(emitter) 필드
