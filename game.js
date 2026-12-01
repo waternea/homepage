@@ -1,8 +1,8 @@
-// NEON BARRAGE v0.2.1  (변경 이력은 CHANGELOG.md)
+// NEON BARRAGE v0.3.0  (변경 이력은 CHANGELOG.md)
 (() => {
 'use strict';
 
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 
 // ============================================================
 //  NEON BARRAGE - 세로 스크롤 탄막 슈팅
@@ -16,6 +16,7 @@ cv.width = PW; cv.height = H;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const T = () => Skin.theme;   // UI 색 (스킨/네온)
 const FONT = '"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 
 // 난이도는 속도 배율이 아니라 "패턴 구성"으로 나뉩니다. (patterns.js 의 tier / until / mod 참고)
@@ -52,6 +53,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   Sound.init();
   if (e.code === 'KeyM') Sound.toggleMute();
+  if (e.code === 'KeyK') Skin.toggle();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -91,7 +93,7 @@ function newGame() {
   };
   for (const b of bullets) bpool.push(b);
   bullets = []; shots = []; enemies = []; items = []; parts = [];
-  boss = null; bombFx = null; msg = null; bonusInfo = null; shake = 0;
+  boss = null; bombFx = null; msg = null; bonusInfo = null; shake = 0; Skin.resetCutin();
   stage = { t: 0, idx: 0, events: buildStage(), wait: false, bannerT: 150, clearT: 0 };
   scene = 'play';
 }
@@ -144,6 +146,7 @@ function buildStage() {
 // ------------------------------------------------------------
 const SP = {};
 function sprite(color, r) {
+  if (Skin.active()) return Skin.bullet(color, r);
   const k = color + r;
   if (SP[k]) return SP[k];
   const s = Math.ceil((r + 7) * 2);
@@ -315,7 +318,7 @@ function startPhase(i) {
   b.emit = makeEmitters(ph.emit);
   b.noMiss = true;
   clearBullets(true);
-  if (ph.spell) { Sound.phase(); popup(ph.name, 110); }
+  if (ph.spell) { Sound.phase(); popup(ph.name, 110); Skin.startCutin(b.key === 'mid' ? 'cutin_mid' : 'cutin_aurora'); }
 }
 
 function endPhase() {
@@ -618,6 +621,7 @@ function update() {
   updateBullets();
   updateItems();
   updateParts();
+  Skin.updateCutin();
   if (bombFx) { bombFx.t++; if (bombFx.t > 60) bombFx = null; }
   if (msg && --msg.t <= 0) msg = null;
   shake *= 0.9;
@@ -638,6 +642,7 @@ function txt(s, x, y, size, color, align = 'left', glow = false) {
 }
 
 function drawBg(w) {
+  if (Skin.active()) { Skin.drawBg(ctx, w, H, bgT, stars); return; }
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#04050f'); g.addColorStop(1, '#0b1030');
   ctx.fillStyle = g;
@@ -668,6 +673,7 @@ function poly(x, y, r, n, rot) {
 }
 
 function drawEnemy(e) {
+  if (Skin.active() && Skin.drawSprite(ctx, Skin.fairyFor(e.color), e.x, e.y + Math.sin(bgT * 0.1 + e.rot) * 2, e.r * 3.9, { flash: e.flash > 0 })) return;
   ctx.save();
   ctx.shadowColor = e.color; ctx.shadowBlur = 12;
   ctx.lineWidth = 2;
@@ -681,6 +687,13 @@ function drawEnemy(e) {
 
 function drawBoss() {
   const b = boss, c = b.def.color;
+  if (Skin.active()) {
+    Skin.magicCircle(ctx, b.x, b.y, b.r + 34, bgT, c);
+    if (b.inv > 0 && b.t > 0 && Math.floor(b.inv / 4) % 2 === 0) ctx.globalAlpha = 0.55;
+    const drawn = Skin.drawSprite(ctx, b.key === 'mid' ? 'boss_mid' : 'boss_aurora', b.x, b.y + Math.sin(bgT * 0.05) * 3, b.r * (b.key === 'mid' ? 4.9 : 5.3), { flash: b.flash > 0 });
+    ctx.globalAlpha = 1;
+    if (drawn) return;
+  }
   ctx.save();
   ctx.shadowColor = c; ctx.shadowBlur = 16;
   ctx.lineWidth = 2;
@@ -700,15 +713,17 @@ function drawPlayer() {
   const p = player;
   if (p.dead > 0) return;
   if (p.invuln > 0 && Math.floor(p.invuln / 4) % 2 === 0) ctx.globalAlpha = 0.4;
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.shadowColor = '#7df9ff'; ctx.shadowBlur = 12;
-  ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 2;
-  ctx.fillStyle = 'rgba(125,249,255,0.18)';
-  ctx.beginPath();
-  ctx.moveTo(0, -15); ctx.lineTo(10, 10); ctx.lineTo(0, 5); ctx.lineTo(-10, 10); ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  ctx.restore();
+  if (!(Skin.active() && Skin.drawPlayer(ctx, p, bgT))) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.shadowColor = '#7df9ff'; ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(125,249,255,0.18)';
+    ctx.beginPath();
+    ctx.moveTo(0, -15); ctx.lineTo(10, 10); ctx.lineTo(0, 5); ctx.lineTo(-10, 10); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
   ctx.globalAlpha = 1;
   // 판정점
   ctx.save();
@@ -734,11 +749,16 @@ function drawField() {
     const s = it.small ? 3 : 5;
     ctx.fillRect(it.x - s, it.y - s, s * 2, s * 2);
   }
+  if (Skin.active()) Skin.drawCutin(ctx, W, H);
   for (const e of enemies) drawEnemy(e);
   if (boss) drawBoss();
 
-  ctx.fillStyle = '#9ff4ff';
-  for (const s of shots) ctx.fillRect(s.x - 1.5, s.y - 8, 3, 14);
+  if (Skin.active() && Skin.shotImg(false)) {
+    for (const s of shots) { const im = Skin.shotImg(s.dmg >= 1.5); ctx.drawImage(im, s.x - im.width / 2, s.y - im.height / 2); }
+  } else {
+    ctx.fillStyle = '#9ff4ff';
+    for (const s of shots) ctx.fillRect(s.x - 1.5, s.y - 8, 3, 14);
+  }
 
   if (scene !== 'title') drawPlayer();
 
@@ -795,39 +815,40 @@ function drawField() {
 
 function drawHud() {
   const p = player, x0 = W;
-  ctx.fillStyle = '#080a1a';
+  ctx.fillStyle = T().side;
   ctx.fillRect(x0, 0, PW - W, H);
-  ctx.strokeStyle = '#4cc9f0'; ctx.lineWidth = 2;
-  ctx.shadowColor = '#4cc9f0'; ctx.shadowBlur = 10;
+  ctx.strokeStyle = T().line; ctx.lineWidth = 2;
+  ctx.shadowColor = T().line; ctx.shadowBlur = 10;
   ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, H); ctx.stroke();
   ctx.shadowBlur = 0;
   const cx = x0 + 20;
-  txt('NEON BARRAGE', cx, 40, 20, '#7df9ff', 'left', true);
-  txt('HI-SCORE', cx, 90, 12, '#8899bb');
+  txt('NEON BARRAGE', cx, 40, 20, T().title, 'left', true);
+  txt('HI-SCORE', cx, 90, 12, T().label);
   txt(String(Math.max(hiscore, p.score)).padStart(9, '0'), cx, 112, 22, '#ffffff');
-  txt('SCORE', cx, 150, 12, '#8899bb');
+  txt('SCORE', cx, 150, 12, T().label);
   txt(String(p.score).padStart(9, '0'), cx, 172, 22, '#ffe66d');
-  txt('LIFE', cx, 215, 12, '#8899bb');
+  txt('LIFE', cx, 215, 12, T().label);
   for (let i = 0; i < Math.max(0, p.lives); i++) {
     ctx.fillStyle = '#ff4d6d';
     poly(cx + 8 + i * 24, 232, 8, 4, 0); ctx.fill();
   }
-  txt('BOMB', cx, 270, 12, '#8899bb');
+  txt('BOMB', cx, 270, 12, T().label);
   for (let i = 0; i < p.bombs; i++) {
     ctx.fillStyle = '#80ffdb';
     ctx.beginPath(); ctx.arc(cx + 8 + i * 24, 287, 7, 0, TAU); ctx.fill();
   }
-  txt('GRAZE', cx, 325, 12, '#8899bb');
+  txt('GRAZE', cx, 325, 12, T().label);
   txt(String(p.graze), cx, 347, 22, '#ffffff');
   txt('배율 x' + mult().toFixed(2), cx, 372, 14, '#80ffdb');
-  txt('난이도', cx, 410, 12, '#8899bb');
+  txt('난이도', cx, 410, 12, T().label);
   txt(diff.name, cx, 432, 18, '#c77dff');
-  txt('이동  방향키 / WASD', cx, 500, 12, '#8899bb');
-  txt('샷  Z     폭탄  X', cx, 520, 12, '#8899bb');
-  txt('저속(판정점 표시)  Shift', cx, 540, 12, '#8899bb');
-  txt('일시정지  Esc / P', cx, 560, 12, '#8899bb');
-  txt('음소거  M ' + (Sound.isMuted() ? '(OFF)' : '(ON)'), cx, 580, 12, '#8899bb');
-  txt('v' + VERSION, cx, 615, 12, '#667799');
+  txt('이동  방향키 / WASD', cx, 500, 12, T().label);
+  txt('샷  Z     폭탄  X', cx, 520, 12, T().label);
+  txt('저속(판정점 표시)  Shift', cx, 540, 12, T().label);
+  txt('일시정지  Esc / P', cx, 560, 12, T().label);
+  txt('음소거  M ' + (Sound.isMuted() ? '(OFF)' : '(ON)'), cx, 580, 12, T().label);
+  txt('스킨 전환  K ' + (Skin.active() ? '(동방풍)' : '(네온)'), cx, 598, 12, T().label);
+  txt('v' + VERSION, cx, 618, 12, '#667799');
 }
 
 function overlay(alpha) {
@@ -837,9 +858,15 @@ function overlay(alpha) {
 
 function drawTitle() {
   drawBg(PW);
-  txt('NEON BARRAGE', PW / 2, 190, 64, '#7df9ff', 'center', true);
+  if (Skin.active()) {
+    ctx.save();
+    ctx.globalAlpha = 0.3; Skin.drawSprite(ctx, 'cutin_aurora', PW - 110, 330, 400);
+    ctx.globalAlpha = 0.95; Skin.drawSprite(ctx, 'player', 66, 520, 170);
+    ctx.restore();
+  }
+  txt('NEON BARRAGE', PW / 2, 190, 64, T().title, 'center', true);
   txt('작은 판정점 하나로 탄막 속 길을 찾아라', PW / 2, 230, 18, '#c9d6ff', 'center');
-  txt('난이도 선택  (↑ ↓)', PW / 2, 300, 14, '#8899bb', 'center');
+  txt('난이도 선택  (↑ ↓)', PW / 2, 300, 14, T().label, 'center');
   DIFFS.forEach((d, i) => {
     const sel = i === diffIdx;
     txt((sel ? '▶ ' : '   ') + d.name, PW / 2, 345 + i * 40, sel ? 30 : 24, sel ? '#ffe66d' : '#667799', 'center', sel);
@@ -847,7 +874,7 @@ function drawTitle() {
   txt(diff.desc, PW / 2, 462, 14, '#c9d6ff', 'center');
   txt('HI-SCORE  ' + String(hiscore).padStart(9, '0'), PW / 2, 505, 16, '#ffffff', 'center');
   if (Math.floor(bgT / 30) % 2 === 0) txt('Z / Enter 로 시작', PW / 2, 545, 22, '#80ffdb', 'center', true);
-  txt('방향키/WASD 이동  ·  Z 샷  ·  X 폭탄  ·  Shift 저속', PW / 2, 595, 13, '#8899bb', 'center');
+  txt('방향키/WASD 이동  ·  Z 샷  ·  X 폭탄  ·  Shift 저속  ·  K 스킨', PW / 2, 595, 13, T().label, 'center');
   txt('v' + VERSION, PW - 14, H - 14, 12, '#667799', 'right');
 }
 
